@@ -55,7 +55,7 @@ $PY experiments.py plot                                       # figures and summ
   `tic_tac_toe`) can be passed as well.
 - `--configs`: `cpu64`, `cpu32`, `gpu64`, `gpu32` (the number is the floating-point precision; `gpu*` is the
   cuSPARSE baseline). The optimized implementation is `gpu64-o<digits>` / `gpu32-o<digits>`, where the
-  digits are the enabled optimizations: `o1`, `o12`, `o123`, `o1234` (all), and `o134` (graph without O2).
+  digits are the optimizations enabled cumulatively: `o1`, `o12`, `o123`, `o1234` (all).
 - `--baselines`: OpenSpiel CFR baselines `openspiel-cpp`, `openspiel-python` (empty string to skip).
 - Result CSV files are append-only, and `plot` uses the last row for each (game, configuration). Empty
   `results/` to start a fresh measurement.
@@ -125,8 +125,8 @@ summation order changes.
 | O3 | The update (average strategy, regrets, regret matching) is fused into one kernel with a tile of four threads per information set; all buffers are preallocated | 3 kernels + 1 copy |
 | O4 | The whole iteration is captured once as a CUDA Graph and replayed; the iteration counter T lives in device memory | 1 graph |
 
-- O4 requires O3, since allocation is not allowed during capture. `o134` replays the level-by-level
-  kernels as a graph without O2.
+- The optimizations are enabled cumulatively; O4 in particular needs O3, since allocation is not allowed
+  during capture.
 - The order of O2's atomic additions varies between runs, so results may differ in the last digits from
   run to run (`validate` runs such configurations twice and compares them).
 - The warp-level segmented reduction relies on terminals being in breadth-first order: at every step the

@@ -46,7 +46,7 @@ CONFIGS = {
     'gpu64': ('gpu', np.float64, None),
     'gpu32': ('gpu', np.float32, None),
 }
-ABLATION = ['1', '12', '123', '1234', '134']  # cumulative O1..O4, plus O4 without O2
+ABLATION = ['1', '12', '123', '1234']  # O1..O4 enabled cumulatively
 
 for _opts in ABLATION:
     CONFIGS[f'gpu64-o{_opts}'] = ('gpu', np.float64, _opts)
@@ -495,10 +495,12 @@ def plot(args):
     matplotlib.rcParams['pdf.fonttype'] = 42  # embed TrueType fonts in the PDF figures
     import matplotlib.pyplot as plt
 
-    runtime_rows = latest(read_rows(args.out / 'runtime.csv'), lambda r: (r['game'], r['impl'], r['config']))
-    convergence_rows = latest(
-        read_rows(args.out / 'convergence.csv'), lambda r: (r['game'], r['config'], r['iteration']),
-    )
+    # rows of configurations that no longer exist (e.g. from older runs) are ignored
+    runtime_rows = [r for r in latest(read_rows(args.out / 'runtime.csv'), lambda r: (r['game'], r['impl'], r['config']))
+                    if r['impl'] != 'ours' or r['config'] in CONFIGS]
+    convergence_rows = [r for r in latest(read_rows(args.out / 'convergence.csv'),
+                                          lambda r: (r['game'], r['config'], r['iteration']))
+                        if r['config'] in CONFIGS]
     game_rows = latest(read_rows(args.out / 'games.csv'), lambda r: r['game'])
     summary = []
 
@@ -603,7 +605,7 @@ def plot(args):
 
         # ablation of O1-O4 against the cuSPARSE baseline of the same precision
         steps = [('', 'baseline (cuSPARSE)'), ('-o1', '+O1 kernels'), ('-o12', '+O2 path-parallel'),
-                 ('-o123', '+O3 fusion'), ('-o1234', '+O4 CUDA Graph'), ('-o134', 'O1+O3+O4 (no O2)')]
+                 ('-o123', '+O3 fusion'), ('-o1234', '+O4 CUDA Graph')]
 
         for precision in ['gpu64', 'gpu32']:
             present = [(precision + suffix, title) for suffix, title in steps if precision + suffix in names]
@@ -628,14 +630,12 @@ def plot(args):
 
                 summary.append(f'| {title} | {name} | ' + ' | '.join(cells) + ' |')
 
-            # the figure shows only the cumulative steps (the no-O2 variant stays in the table)
-            shown = [(name, title) for name, title in present if not name.endswith('-o134')]
             short_title = {'kuhn_poker': 'Kuhn poker', 'leduc_poker': 'Leduc poker', 'liars_dice': "Liar's Dice"}
             fig, axes = plt.subplots(1, len(games), figsize=(4 * len(games), 3.2), squeeze=False)
 
             for ax, game in zip(axes[0], games):
-                titles = [title for name, title in shown if ms(game, name) is not None]
-                values = [ms(game, name) for name, _ in shown if ms(game, name) is not None]
+                titles = [title for name, title in present if ms(game, name) is not None]
+                values = [ms(game, name) for name, _ in present if ms(game, name) is not None]
                 ax.barh(range(len(values)), values, color='tab:blue')
                 ax.set_yticks(range(len(values)), titles if ax is axes[0][0] else [''] * len(values))
                 ax.invert_yaxis()

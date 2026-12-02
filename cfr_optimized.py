@@ -8,14 +8,15 @@ optimizations can be enabled cumulatively for the ablation study:
     O1  structure-specialized kernels: one custom kernel per level instead of a
         cuSPARSE call; F and M_VN are never materialized
     O2  path-parallel traversal: one launch per pass instead of one per level
-        (one thread per node / per terminal walks up to the root; atomicAdd)
-    O3  fusion of the update phase into one kernel (one thread per infoset)
-        and preallocation of every buffer
+        (one thread per node / per terminal walks up to the root; terminals
+        add to their ancestors with warp-aggregated atomics)
+    O3  fusion of the update phase into one kernel (a tile of threads per
+        infoset) and preallocation of every buffer
     O4  CUDA Graph: the whole iteration is captured once and replayed with a
-        single launch (requires O3, since capture forbids allocation)
+        single launch (needs O3, since capture forbids allocation)
 
-``opts`` is a string of optimization digits, e.g. '1' (O1), '12', '123',
-'1234' or '134'. O1 is always on (it is what makes O2-O4 possible).
+``opts`` names the optimizations enabled cumulatively: '1' (O1), '12', '123'
+or '1234' (all).
 """
 import numpy as np
 
@@ -313,10 +314,8 @@ class OptimizedCFR:
 
         opts = set(opts) | {'1'}
 
-        if not opts <= set('1234'):
-            raise ValueError(f'unknown optimizations {opts!r}')
-        if '4' in opts and '3' not in opts:
-            raise ValueError('O4 (CUDA Graph) requires O3 (preallocation)')
+        if ''.join(sorted(opts)) not in ('1', '12', '123', '1234'):
+            raise ValueError(f'optimizations must be enabled cumulatively (1, 12, 123, 1234), got {opts!r}')
 
         self.xp = cupy
         self.device = 'gpu'
