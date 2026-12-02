@@ -1,0 +1,12 @@
+{
+  "host": "a00",
+  "cpu": "Intel(R) Xeon(R) Silver 4216 CPU @ 2.10GHz",
+  "cpu_count": 64,
+  "python": "3.12.3",
+  "numpy": "2.5.4",
+  "scipy": "1.18.1",
+  "open_spiel": "2.0.2",
+  "cupy": "14.2.0",
+  "gpu": "NVIDIA TITAN RTX",
+  "cuda_runtime": 13020
+}
